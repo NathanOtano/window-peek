@@ -1,8 +1,21 @@
-# Proposition : version autonome et réglage du raccourci
+# Version autonome et réglage du raccourci
 
 ## Objectif
 
 Permettre à une personne d’utiliser Window Peek sans installer AutoHotkey séparément, avec une configuration visible du raccourci dès l’installation et modifiable ensuite depuis le menu clic droit de l’application.
+
+## État actuel
+
+Ce repo intègre maintenant :
+
+- le menu clic droit dans la zone de notification ;
+- la fenêtre `Changer le raccourci...` ;
+- la configuration locale dans `%APPDATA%\WindowPeek\config.ini` ;
+- `scripts/build-portable.ps1` pour préparer `WindowPeek.exe` ;
+- `installer/WindowPeek.iss` pour l’installateur avec écran de choix du raccourci ;
+- `scripts/build-installer.ps1` pour compiler l’installateur quand Inno Setup est disponible.
+
+La génération effective de l’exécutable portable dépend de `Ahk2Exe.exe`. La génération effective de l’installateur dépend de `ISCC.exe` d’Inno Setup.
 
 ## Expérience utilisateur proposée
 
@@ -76,12 +89,12 @@ Le fichier de configuration ne doit contenir ni chemin personnel, ni compte, ni 
 
 ## Découpage proposé
 
-1. Ajouter une lecture de configuration externe au script.
-2. Ajouter le menu de zone de notification.
-3. Ajouter la fenêtre “Changer le raccourci...”.
-4. Ajouter une cible de build Ahk2Exe pour `WindowPeek.exe`.
-5. Ajouter un installateur avec choix du raccourci initial.
-6. Publier une release avec `WindowPeek.exe`, `WindowPeekSetup.exe` et `SHA256SUMS.txt`.
+1. Ajouter une lecture de configuration externe au script. Fait.
+2. Ajouter le menu de zone de notification. Fait.
+3. Ajouter la fenêtre “Changer le raccourci...”. Fait.
+4. Ajouter une cible de build Ahk2Exe pour `WindowPeek.exe`. Fait.
+5. Ajouter un installateur avec choix du raccourci initial. Fait sous forme de script Inno Setup.
+6. Publier une release avec `WindowPeek.exe`, `WindowPeekSetup.exe` et `SHA256SUMS.txt`. À faire quand les compilateurs sont disponibles.
 
 ## Non-objectifs pour la première version
 

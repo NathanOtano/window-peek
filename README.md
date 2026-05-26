@@ -7,7 +7,8 @@ Maintenez le raccourci : la fenêtre du dessous passe au premier plan. Relâchez
 ## Prérequis
 
 - Windows
-- AutoHotkey v2
+- AutoHotkey v2 pour lancer le script source.
+- Aucun prérequis AutoHotkey pour une version compilée `WindowPeek.exe`.
 
 ## Utilisation
 
@@ -21,7 +22,20 @@ Maintenez le raccourci : la fenêtre du dessous passe au premier plan. Relâchez
 
 ## Personnalisation
 
-Les raccourcis sont définis en haut de `window-peek.ahk` :
+Depuis la zone de notification Windows, clic droit sur `Window Peek`, puis `Changer le raccourci...`.
+
+La fenêtre de réglage permet de choisir :
+
+- `XButton2`
+- `F13`
+- `Ctrl+!`
+- `XButton2 + F13`
+- `F13 + Ctrl+!`
+- `XButton2 + F13 + Ctrl+!`
+
+La configuration est enregistrée dans le profil utilisateur Windows.
+
+Le réglage source reste aussi disponible en haut de `window-peek.ahk` :
 
 ```autohotkey
 global WINDOW_PEEK_HOLD_KEYS := ["XButton2", "F13"]
@@ -31,18 +45,27 @@ Supprimez `XButton2` si vous voulez garder l’action navigateur “suivant” d
 
 Le raccourci `AltGr` est désactivé par défaut, car Windows le traduit comme une combinaison `Ctrl` + `Alt` dépendante de la disposition clavier, ce qui rend le maintien et le relâchement moins fiables.
 
-## Version autonome proposée
+## Version autonome
 
-Une version future pourrait être distribuée comme application autonome, sans installation préalable d’AutoHotkey.
+Le repo contient les scripts nécessaires pour préparer une distribution autonome, sans installation préalable d’AutoHotkey sur la machine cible.
 
-La proposition couvre :
+### Portable
 
-- un `WindowPeek.exe` portable compilé avec Ahk2Exe ;
-- un installateur `WindowPeekSetup.exe` ;
-- un écran d’installation pour choisir le raccourci initial ;
-- un menu clic droit dans la zone de notification pour changer le raccourci après installation.
+```powershell
+pwsh -NoProfile -File .\scripts\build-portable.ps1
+```
 
-Voir [la proposition détaillée](docs/proposals/self-contained-installer.md).
+Ce script produit `dist\WindowPeek.exe` et `dist\SHA256SUMS.txt`.
+
+### Installateur
+
+```powershell
+pwsh -NoProfile -File .\scripts\build-installer.ps1
+```
+
+Ce script attend `dist\WindowPeek.exe`, puis compile `installer\WindowPeek.iss` avec Inno Setup. L’installateur ajoute un écran pour choisir le raccourci initial et peut inscrire Window Peek au démarrage de Windows.
+
+Voir [le détail de l’intégration](docs/proposals/self-contained-installer.md).
 
 ## Vérification
 

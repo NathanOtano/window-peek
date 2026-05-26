@@ -18,7 +18,13 @@ InstallMouseHook
 ; AltGr chords are disabled by default because Windows emits AltGr as a
 ; layout-dependent Ctrl+Right Alt sequence, which is unreliable for hold/release.
 
-global WINDOW_PEEK_HOLD_KEYS := ["XButton2", "F13"]
+global WINDOW_PEEK_APP_NAME := "Window Peek"
+global WINDOW_PEEK_CONFIG_DIR := A_AppData "\WindowPeek"
+global WINDOW_PEEK_CONFIG_FILE := WINDOW_PEEK_CONFIG_DIR "\config.ini"
+global WINDOW_PEEK_STARTUP_SHORTCUT := A_Startup "\Window Peek.lnk"
+global WINDOW_PEEK_DEFAULT_HOLD_KEYS := ["XButton2", "F13"]
+global WINDOW_PEEK_HOLD_KEYS := WINDOW_PEEK_DEFAULT_HOLD_KEYS.Clone()
+global WINDOW_PEEK_CTRL_BANG_ENABLED := true
 global WINDOW_PEEK_CTRL_BANG_ID := "Ctrl+!"
 global WINDOW_PEEK_CTRL_TOKENS := ["LControl", "RControl", "vk11", "Control", "Ctrl"]
 global WINDOW_PEEK_CTRL_BANG_KEYS := ["vkDF", "sc035"]
@@ -29,6 +35,7 @@ global WINDOW_PEEK_ALTGR_BANG_KEYS := ["SC034", "vkBE", "SC033", "SC035", "vkBA"
 global WINDOW_PEEK_BEEP_ON_EMPTY := false
 global WINDOW_PEEK_ACTIVATE_TIMEOUT_MS := 120
 global WINDOW_PEEK_HOLD_POLL_MS := 5
+global windowPeekRegisteredHotkeys := []
 global windowPeekState := Map(
     "active", false,
     "activeKey", "",
@@ -56,24 +63,268 @@ if (HasSelfTestArg()) {
     }
 }
 
-for holdKeyIndex, holdKey in WINDOW_PEEK_HOLD_KEYS {
-    RegisterWindowPeekHotkey(holdKey)
-}
-
-AddLayoutKeyTokens(WINDOW_PEEK_CTRL_BANG_KEYS, "!")
-RegisterCtrlBangChord()
-
-if (WINDOW_PEEK_ENABLE_ALTGR_CHORD) {
-    AddLayoutKeyTokens(WINDOW_PEEK_ALTGR_BANG_KEYS, ":")
-    RegisterAltGrBangChord()
-}
-
+InitializeWindowPeek()
 OnExit((*) => RestoreWindowPeek())
 Persistent()
 
+InitializeWindowPeek() {
+    LoadWindowPeekConfig()
+    RegisterWindowPeekInputs()
+    ConfigureTrayMenu()
+}
+
+LoadWindowPeekConfig() {
+    global WINDOW_PEEK_CONFIG_FILE, WINDOW_PEEK_DEFAULT_HOLD_KEYS
+    global WINDOW_PEEK_HOLD_KEYS, WINDOW_PEEK_CTRL_BANG_ENABLED
+
+    if (!FileExist(WINDOW_PEEK_CONFIG_FILE)) {
+        WINDOW_PEEK_HOLD_KEYS := WINDOW_PEEK_DEFAULT_HOLD_KEYS.Clone()
+        WINDOW_PEEK_CTRL_BANG_ENABLED := true
+        return
+    }
+
+    holdKeysValue := IniRead(WINDOW_PEEK_CONFIG_FILE, "Shortcut", "HoldKeys", JoinArray(WINDOW_PEEK_DEFAULT_HOLD_KEYS, ","))
+    ctrlBangValue := IniRead(WINDOW_PEEK_CONFIG_FILE, "Shortcut", "CtrlBang", "1")
+
+    WINDOW_PEEK_HOLD_KEYS := ParseHoldKeys(holdKeysValue)
+    WINDOW_PEEK_CTRL_BANG_ENABLED := ctrlBangValue != "0"
+}
+
+SaveWindowPeekConfig() {
+    global WINDOW_PEEK_CONFIG_DIR, WINDOW_PEEK_CONFIG_FILE
+    global WINDOW_PEEK_HOLD_KEYS, WINDOW_PEEK_CTRL_BANG_ENABLED
+
+    DirCreate(WINDOW_PEEK_CONFIG_DIR)
+    IniWrite(JoinArray(WINDOW_PEEK_HOLD_KEYS, ","), WINDOW_PEEK_CONFIG_FILE, "Shortcut", "HoldKeys")
+    IniWrite(WINDOW_PEEK_CTRL_BANG_ENABLED ? "1" : "0", WINDOW_PEEK_CONFIG_FILE, "Shortcut", "CtrlBang")
+    IniWrite(IsStartupEnabled() ? "1" : "0", WINDOW_PEEK_CONFIG_FILE, "Startup", "RunAtLogin")
+}
+
+ParseHoldKeys(holdKeysValue) {
+    keys := []
+    for entryIndex, entryValue in StrSplit(holdKeysValue, ",") {
+        keyName := Trim(entryValue)
+        if (keyName != "") {
+            keys.Push(keyName)
+        }
+    }
+
+    return keys
+}
+
+JoinArray(values, separator) {
+    result := ""
+    for valueIndex, value in values {
+        if (valueIndex > 1) {
+            result .= separator
+        }
+        result .= value
+    }
+    return result
+}
+
+RegisterWindowPeekInputs() {
+    global WINDOW_PEEK_HOLD_KEYS, WINDOW_PEEK_CTRL_BANG_ENABLED
+    global WINDOW_PEEK_ENABLE_ALTGR_CHORD, WINDOW_PEEK_CTRL_BANG_KEYS, WINDOW_PEEK_ALTGR_BANG_KEYS
+
+    UnregisterWindowPeekInputs()
+
+    for holdKeyIndex, holdKey in WINDOW_PEEK_HOLD_KEYS {
+        RegisterWindowPeekHotkey(holdKey)
+    }
+
+    if (WINDOW_PEEK_CTRL_BANG_ENABLED) {
+        AddLayoutKeyTokens(WINDOW_PEEK_CTRL_BANG_KEYS, "!")
+        RegisterCtrlBangChord()
+    }
+
+    if (WINDOW_PEEK_ENABLE_ALTGR_CHORD) {
+        AddLayoutKeyTokens(WINDOW_PEEK_ALTGR_BANG_KEYS, ":")
+        RegisterAltGrBangChord()
+    }
+}
+
+UnregisterWindowPeekInputs() {
+    global windowPeekRegisteredHotkeys
+
+    for hotkeyIndex, hotkeySpec in windowPeekRegisteredHotkeys {
+        try {
+            Hotkey(hotkeySpec, "Off")
+        } catch {
+        }
+    }
+
+    windowPeekRegisteredHotkeys := []
+}
+
+RegisterTrackedHotkey(hotkeySpec, callback) {
+    global windowPeekRegisteredHotkeys
+
+    try {
+        Hotkey(hotkeySpec, callback, "On")
+        windowPeekRegisteredHotkeys.Push(hotkeySpec)
+    } catch {
+    }
+}
+
+ConfigureTrayMenu() {
+    global WINDOW_PEEK_APP_NAME
+
+    try {
+        A_TrayMenu.Delete()
+    } catch {
+    }
+
+    activeLabel := "Raccourci actif: " GetShortcutSummary()
+    A_IconTip := WINDOW_PEEK_APP_NAME " - " GetShortcutSummary()
+    A_TrayMenu.Add(activeLabel, (*) => ShowShortcutSettings())
+    A_TrayMenu.Disable(activeLabel)
+    A_TrayMenu.Add("Changer le raccourci...", (*) => ShowShortcutSettings())
+    A_TrayMenu.Add()
+
+    startupLabel := IsStartupEnabled() ? "Desactiver au demarrage" : "Activer au demarrage"
+    A_TrayMenu.Add(startupLabel, (*) => ToggleStartup())
+    A_TrayMenu.Add("Suspendre Window Peek", (*) => ToggleSuspend())
+    A_TrayMenu.Add("Relancer", (*) => Reload())
+    A_TrayMenu.Add("Quitter", (*) => ExitApp())
+    A_TrayMenu.Default := "Changer le raccourci..."
+}
+
+GetShortcutSummary() {
+    global WINDOW_PEEK_HOLD_KEYS, WINDOW_PEEK_CTRL_BANG_ENABLED, WINDOW_PEEK_CTRL_BANG_ID
+
+    labels := WINDOW_PEEK_HOLD_KEYS.Clone()
+    if (WINDOW_PEEK_CTRL_BANG_ENABLED) {
+        labels.Push(WINDOW_PEEK_CTRL_BANG_ID)
+    }
+
+    return labels.Length ? JoinArray(labels, " + ") : "aucun"
+}
+
+ShowShortcutSettings(*) {
+    global WINDOW_PEEK_APP_NAME
+
+    settingsGui := Gui(, WINDOW_PEEK_APP_NAME " - raccourci")
+    settingsGui.MarginX := 16
+    settingsGui.MarginY := 14
+    settingsGui.SetFont("s9", "Segoe UI")
+    settingsGui.Add("Text", "w360", "Choisissez le raccourci a maintenir pour voir la fenetre en dessous.")
+
+    choices := GetShortcutChoices()
+    shortcutChoice := settingsGui.Add("DropDownList", "w260 Choose" GetShortcutChoiceIndex(), choices)
+    startupChoice := settingsGui.Add("Checkbox", (IsStartupEnabled() ? "Checked " : "") "w320", "Lancer Window Peek au demarrage")
+
+    applyButton := settingsGui.Add("Button", "Default w90", "Appliquer")
+    applyButton.OnEvent("Click", (*) => ApplyShortcutSettings(settingsGui, shortcutChoice, startupChoice))
+    cancelButton := settingsGui.Add("Button", "x+8 w90", "Annuler")
+    cancelButton.OnEvent("Click", (*) => settingsGui.Destroy())
+
+    settingsGui.Show()
+}
+
+GetShortcutChoices() {
+    return [
+        "XButton2",
+        "F13",
+        "Ctrl+!",
+        "XButton2 + F13",
+        "F13 + Ctrl+!",
+        "XButton2 + F13 + Ctrl+!"
+    ]
+}
+
+GetShortcutChoiceIndex() {
+    summary := GetShortcutSummary()
+
+    switch summary {
+        case "XButton2":
+            return 1
+        case "F13":
+            return 2
+        case "Ctrl+!":
+            return 3
+        case "XButton2 + F13":
+            return 4
+        case "F13 + Ctrl+!":
+            return 5
+        case "XButton2 + F13 + Ctrl+!":
+            return 6
+        default:
+            return 6
+    }
+}
+
+ApplyShortcutSettings(settingsGui, shortcutChoice, startupChoice) {
+    global WINDOW_PEEK_APP_NAME
+
+    shortcut := BuildShortcutConfigFromChoice(shortcutChoice.Text)
+    SetWindowPeekShortcuts(shortcut["holdKeys"], shortcut["ctrlBang"])
+    SetStartupEnabled(startupChoice.Value = 1)
+    SaveWindowPeekConfig()
+    ConfigureTrayMenu()
+    settingsGui.Destroy()
+    TrayTip(WINDOW_PEEK_APP_NAME, "Raccourci actif: " GetShortcutSummary(), 2)
+}
+
+BuildShortcutConfigFromChoice(choiceText) {
+    switch choiceText {
+        case "XButton2":
+            return Map("holdKeys", ["XButton2"], "ctrlBang", false)
+        case "F13":
+            return Map("holdKeys", ["F13"], "ctrlBang", false)
+        case "Ctrl+!":
+            return Map("holdKeys", [], "ctrlBang", true)
+        case "XButton2 + F13":
+            return Map("holdKeys", ["XButton2", "F13"], "ctrlBang", false)
+        case "F13 + Ctrl+!":
+            return Map("holdKeys", ["F13"], "ctrlBang", true)
+        default:
+            return Map("holdKeys", ["XButton2", "F13"], "ctrlBang", true)
+    }
+}
+
+SetWindowPeekShortcuts(holdKeys, ctrlBangEnabled) {
+    global WINDOW_PEEK_HOLD_KEYS, WINDOW_PEEK_CTRL_BANG_ENABLED
+
+    WINDOW_PEEK_HOLD_KEYS := holdKeys
+    WINDOW_PEEK_CTRL_BANG_ENABLED := ctrlBangEnabled
+    RegisterWindowPeekInputs()
+}
+
+ToggleStartup(*) {
+    SetStartupEnabled(!IsStartupEnabled())
+    SaveWindowPeekConfig()
+    ConfigureTrayMenu()
+}
+
+IsStartupEnabled() {
+    global WINDOW_PEEK_STARTUP_SHORTCUT
+
+    return FileExist(WINDOW_PEEK_STARTUP_SHORTCUT)
+}
+
+SetStartupEnabled(enabled) {
+    global WINDOW_PEEK_STARTUP_SHORTCUT, WINDOW_PEEK_APP_NAME
+
+    if (enabled) {
+        target := A_IsCompiled ? A_ScriptFullPath : A_AhkPath
+        args := A_IsCompiled ? "" : '"' A_ScriptFullPath '"'
+        FileCreateShortcut(target, WINDOW_PEEK_STARTUP_SHORTCUT, A_ScriptDir, args, WINDOW_PEEK_APP_NAME)
+        return
+    }
+
+    if (FileExist(WINDOW_PEEK_STARTUP_SHORTCUT)) {
+        FileDelete(WINDOW_PEEK_STARTUP_SHORTCUT)
+    }
+}
+
+ToggleSuspend(*) {
+    Suspend(-1)
+}
+
 RegisterWindowPeekHotkey(holdKey) {
-    Hotkey("*" holdKey, (*) => HandleWindowPeekGesture(holdKey), "On")
-    Hotkey("*" holdKey " Up", (*) => FinishWindowPeekGestureForKey(holdKey), "On")
+    RegisterTrackedHotkey("*" holdKey, (*) => HandleWindowPeekGesture(holdKey))
+    RegisterTrackedHotkey("*" holdKey " Up", (*) => FinishWindowPeekGestureForKey(holdKey))
 }
 
 RegisterCtrlBangChord() {
@@ -89,11 +340,8 @@ RegisterCtrlBangChord() {
 }
 
 TryRegisterCtrlBangToken(keyToken) {
-    try {
-        Hotkey("~*" keyToken, (*) => MaybeBeginCtrlBang(), "On")
-        Hotkey("~*" keyToken " Up", (*) => MaybeEndCtrlBang(), "On")
-    } catch {
-    }
+    RegisterTrackedHotkey("~*" keyToken, (*) => MaybeBeginCtrlBang())
+    RegisterTrackedHotkey("~*" keyToken " Up", (*) => MaybeEndCtrlBang())
 }
 
 RegisterAltGrBangChord() {
@@ -109,25 +357,19 @@ RegisterAltGrBangChord() {
 }
 
 TryRegisterAltGrToken(altToken) {
-    try {
-        Hotkey("~*" altToken, (*) => MaybeBeginAltGrBang(), "On")
-        Hotkey("~*" altToken " Up", (*) => MaybeEndAltGrBang(), "On")
-    } catch {
-    }
+    RegisterTrackedHotkey("~*" altToken, (*) => MaybeBeginAltGrBang())
+    RegisterTrackedHotkey("~*" altToken " Up", (*) => MaybeEndAltGrBang())
 }
 
 TryRegisterAltGrBangKey(keyToken) {
-    try {
-        Hotkey("~*" keyToken, (*) => MaybeBeginAltGrBang(), "On")
-        Hotkey("~*" keyToken " Up", (*) => MaybeEndAltGrBang(), "On")
-    } catch {
-    }
+    RegisterTrackedHotkey("~*" keyToken, (*) => MaybeBeginAltGrBang())
+    RegisterTrackedHotkey("~*" keyToken " Up", (*) => MaybeEndAltGrBang())
 }
 
 MaybeBeginCtrlBang() {
-    global WINDOW_PEEK_CTRL_BANG_ID
+    global WINDOW_PEEK_CTRL_BANG_ID, WINDOW_PEEK_CTRL_BANG_ENABLED
 
-    if (IsCtrlBangHeld()) {
+    if (WINDOW_PEEK_CTRL_BANG_ENABLED && IsCtrlBangHeld()) {
         HandleWindowPeekGesture(WINDOW_PEEK_CTRL_BANG_ID)
     }
 }
@@ -141,7 +383,11 @@ MaybeEndCtrlBang() {
 }
 
 IsCtrlBangHeld() {
-    global WINDOW_PEEK_CTRL_TOKENS, WINDOW_PEEK_CTRL_BANG_KEYS
+    global WINDOW_PEEK_CTRL_TOKENS, WINDOW_PEEK_CTRL_BANG_KEYS, WINDOW_PEEK_CTRL_BANG_ENABLED
+
+    if (!WINDOW_PEEK_CTRL_BANG_ENABLED) {
+        return false
+    }
 
     if (!IsAnyKeyPhysicallyHeld(WINDOW_PEEK_CTRL_TOKENS)) {
         return false
@@ -593,8 +839,18 @@ HasSelfTestArg() {
 }
 
 RunSelfTests() {
-    if (WINDOW_PEEK_HOLD_KEYS.Length = 0) {
-        throw Error("At least one hold key must be registered.")
+    if (WINDOW_PEEK_HOLD_KEYS.Length = 0 && !WINDOW_PEEK_CTRL_BANG_ENABLED) {
+        throw Error("At least one hold shortcut must be registered.")
+    }
+
+    testKeys := ParseHoldKeys("XButton2,F13")
+    if (testKeys.Length != 2 || testKeys[1] != "XButton2" || testKeys[2] != "F13") {
+        throw Error("Expected hold key parser to preserve configured keys.")
+    }
+
+    shortcut := BuildShortcutConfigFromChoice("F13 + Ctrl+!")
+    if (shortcut["holdKeys"].Length != 1 || shortcut["holdKeys"][1] != "F13" || !shortcut["ctrlBang"]) {
+        throw Error("Expected shortcut UI choice to map to F13 plus Ctrl+!.")
     }
 
     if (!IsExcludedWindowClass("Shell_TrayWnd")) {
@@ -604,4 +860,12 @@ RunSelfTests() {
     if (IsExcludedWindowClass("Notepad")) {
         throw Error("Expected Notepad to be allowed by class filter.")
     }
+
+    RegisterWindowPeekInputs()
+    if (windowPeekRegisteredHotkeys.Length = 0) {
+        throw Error("Expected at least one hotkey to be registered.")
+    }
+    UnregisterWindowPeekInputs()
+
+    ConfigureTrayMenu()
 }

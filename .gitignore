@@ -4,6 +4,7 @@
 *.bak
 *.exe
 *.zip
+dist/
 
 # Local verification output
 PUBLIC_RELEASE_SAFETY_REPORT.json
