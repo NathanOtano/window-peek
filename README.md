@@ -31,6 +31,19 @@ Supprimez `XButton2` si vous voulez garder l’action navigateur “suivant” d
 
 Le raccourci `AltGr` est désactivé par défaut, car Windows le traduit comme une combinaison `Ctrl` + `Alt` dépendante de la disposition clavier, ce qui rend le maintien et le relâchement moins fiables.
 
+## Version autonome proposée
+
+Une version future pourrait être distribuée comme application autonome, sans installation préalable d’AutoHotkey.
+
+La proposition couvre :
+
+- un `WindowPeek.exe` portable compilé avec Ahk2Exe ;
+- un installateur `WindowPeekSetup.exe` ;
+- un écran d’installation pour choisir le raccourci initial ;
+- un menu clic droit dans la zone de notification pour changer le raccourci après installation.
+
+Voir [la proposition détaillée](docs/proposals/self-contained-installer.md).
+
 ## Vérification
 
 Le script contient un mode de test rapide :

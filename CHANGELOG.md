@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Documentation d’une proposition de version autonome avec exécutable portable, installateur, choix du raccourci à l’installation et menu clic droit pour modifier le raccourci.
+
 ## 0.1.0 - 2026-05-26
 
 - Première publication publique.
