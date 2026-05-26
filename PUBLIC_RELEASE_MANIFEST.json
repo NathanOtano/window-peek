@@ -1,0 +1,68 @@
+{
+  "tool": "window-peek",
+  "mode": "source-public",
+  "approved_by": "Nathan",
+  "approved_at": "2026-05-26",
+  "private_source": {
+    "status": "kept_private",
+    "history": "not_published"
+  },
+  "public_target": {
+    "repo": "NathanOtano/window-peek",
+    "visibility": "public",
+    "tag": "v0.1.0"
+  },
+  "export": {
+    "method": "allowlist",
+    "included_files": [
+      "window-peek.ahk",
+      "README.md",
+      "CHANGELOG.md",
+      "RELEASE_NOTES.md",
+      "SECURITY.md",
+      "LICENSE",
+      ".gitignore",
+      "PUBLIC_RELEASE_MANIFEST.json"
+    ],
+    "excluded_classes": [
+      "private git history",
+      "other local AutoHotkey scripts",
+      "local configs",
+      "runtime state",
+      "logs",
+      "generated artifacts"
+    ]
+  },
+  "checks": [
+    {
+      "name": "source-allowlist",
+      "status": "pass",
+      "evidence": "candidate tree contains only the listed public files"
+    },
+    {
+      "name": "autohotkey-self-test",
+      "status": "pass",
+      "evidence": "AutoHotkey v2 --self-test exited 0 on 2026-05-26"
+    },
+    {
+      "name": "public-release-safety",
+      "status": "pass",
+      "evidence": "Test-PublicReleaseSafety.ps1 status=pass, failures=0; personal-name-review warnings are accepted for license copyright and approval metadata"
+    },
+    {
+      "name": "history-clean",
+      "status": "pass",
+      "evidence": "fresh public repository history, no private refs"
+    }
+  ],
+  "local_evidence_files": [
+    "PUBLIC_RELEASE_SAFETY_REPORT.json"
+  ],
+  "accepted_warnings": [
+    {
+      "rule": "personal-name-review",
+      "reason": "The detected personal name appears only in the MIT license copyright line and release approval metadata."
+    }
+  ],
+  "assets": []
+}

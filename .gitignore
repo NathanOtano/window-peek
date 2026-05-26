@@ -1,0 +1,10 @@
+# AutoHotkey / local runtime
+*.log
+*.tmp
+*.bak
+*.exe
+*.zip
+
+# Local verification output
+PUBLIC_RELEASE_SAFETY_REPORT.json
+*.local.json
